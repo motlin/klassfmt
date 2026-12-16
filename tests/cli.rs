@@ -16,12 +16,10 @@ fn run(args: &[&str], stdin: &str) -> (String, i32) {
 		.stderr(Stdio::null())
 		.spawn()
 		.expect("spawn klassfmt");
-	child
-		.stdin
-		.take()
-		.unwrap()
-		.write_all(stdin.as_bytes())
-		.unwrap();
+	// A run that reads no input may exit before the write, which closes the pipe.
+	if let Err(error) = child.stdin.take().unwrap().write_all(stdin.as_bytes()) {
+		assert_eq!(error.kind(), std::io::ErrorKind::BrokenPipe);
+	}
 	let out = child.wait_with_output().unwrap();
 	(
 		String::from_utf8(out.stdout).unwrap(),
