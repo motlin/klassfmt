@@ -34,8 +34,8 @@ class Question
 ```
 ";
 	let out = fmt(src);
-	// Colons de-aligned, indentation switched to a tab.
-	assert!(out.contains("\n\tid: Long key id;\n"), "got:\n{out}");
+	// Colons de-aligned, indentation switched to a tab, modifiers sorted.
+	assert!(out.contains("\n\tid: Long id key;\n"), "got:\n{out}");
 	assert!(
 		out.contains("\n\ttitle: String maxLength(150);\n"),
 		"got:\n{out}"

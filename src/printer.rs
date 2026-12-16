@@ -108,12 +108,25 @@ impl<'a> Printer<'a> {
 		node.utf8_text(self.source.as_bytes()).unwrap()
 	}
 
-	/// Named children of `node`, skipping comment/extra nodes.
+	/// Named children of `node`, skipping comment/extra nodes, with each run of
+	/// adjacent modifiers of one kind in canonical order. The sort is stable and
+	/// keeps every modifier, so repeated ones survive in their source order.
 	fn named_children(&self, node: Node<'a>) -> Vec<Node<'a>> {
 		let mut cursor = node.walk();
-		node.named_children(&mut cursor)
+		let mut children: Vec<Node<'a>> = node
+			.named_children(&mut cursor)
 			.filter(|c| !is_comment(*c))
-			.collect()
+			.collect();
+		for run in children.chunk_by_mut(|a, b| a.kind() == b.kind()) {
+			if let Some(order) = modifier_order(run[0].kind()) {
+				run.sort_by_key(|modifier| {
+					// A service modifier's keyword is its first child: `read(Projection)`.
+					let keyword = modifier.named_child(0).unwrap_or(*modifier);
+					order.iter().position(|m| *m == self.text(keyword))
+				});
+			}
+		}
+		children
 	}
 
 	/// The first named child whose kind is one of `kinds`.
@@ -1191,6 +1204,48 @@ impl<'a> MemberDoc<'a> {
 				.append(RcDoc::text(self.terminator)),
 			None => self.rest,
 		}
+	}
+}
+
+/// The one order shared by every property, association end and parameter
+/// modifier. Each of those lists allows only some of these, and prints the
+/// ones it has in this order.
+const MEMBER_MODIFIER_ORDER: &[&str] = &[
+	"id",
+	"key",
+	"owned",
+	"valid",
+	"system",
+	"from",
+	"to",
+	"version",
+	"createdBy",
+	"createdOn",
+	"lastUpdatedBy",
+	"userId",
+	"derived",
+	"final",
+	"private",
+];
+
+/// The canonical order of the modifiers of one node kind. `None` for every
+/// other kind.
+fn modifier_order(kind: &str) -> Option<&'static [&'static str]> {
+	match kind {
+		"class_service_modifier" => Some(&["read", "write", "create", "update", "delete"]),
+		"classifier_modifier" => Some(&[
+			"systemTemporal",
+			"validTemporal",
+			"bitemporal",
+			"versioned",
+			"audited",
+			"transient",
+		]),
+		"data_type_property_modifier"
+		| "association_end_modifier"
+		| "parameterized_property_modifier"
+		| "parameter_modifier" => Some(MEMBER_MODIFIER_ORDER),
+		_ => None,
 	}
 }
 
