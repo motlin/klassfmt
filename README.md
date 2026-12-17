@@ -71,6 +71,22 @@ character to one operand can reflow the whole expression, so unrelated lines
 churn in diffs. Unconditional breaking keeps every construct's shape a function
 of its own structure alone.
 
+### Modifiers are sorted
+
+Each modifier list prints in one canonical order, so `key id` and `id key`
+both format to `id key`. The sort is stable and never removes a repeated
+modifier.
+
+Property, association end and parameter modifiers share a single order. Each
+list allows only some of them and prints the ones it has in this order:
+
+`id` `key` `owned` `valid` `system` `from` `to` `version` `createdBy`
+`createdOn` `lastUpdatedBy` `userId` `derived` `final` `private`
+
+Classifier modifiers print as `systemTemporal` `validTemporal` `bitemporal`
+`versioned` `audited` `transient`, and class service modifiers as `read`
+`write` `create` `update` `delete`.
+
 ## Pre-commit hook
 
 `klassfmt` can be wired into [pre-commit](https://pre-commit.com/) so that both
