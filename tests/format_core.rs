@@ -12,23 +12,46 @@ fn assert_formats(input: &str, expected: &str) {
 
 #[test]
 fn formats_class_with_tab_indentation() {
-	// Deliberately messy input: irregular spacing, spaces, no alignment.
+	// Deliberately messy input: irregular spacing, spaces, no alignment, and
+	// every modifier list out of its canonical order. Sorting is stable: repeated
+	// modifiers are all kept, and equal ones keep their source order.
 	let input = "package com.example\n\
-                 class Person systemTemporal versioned {\n\
-                 id:Long id key;\n\
+                 class Person read(B) write read(A) versioned // why versioned\n\
+                 systemTemporal {\n\
+                 id:Long id /* generated */ key id;\n\
                  firstName :String?;\n\
                  lastName: String ?;\n\
-                 }\n";
+                 boss(v: Integer[1..1] userId version id): Person[0..1] lastUpdatedBy createdBy { this.id == Person.id }\n\
+                 friends: Person[0..*] private final version owned;\n\
+                 }\n\
+                 interface Named versioned audited { name: String private key; }\n";
 
 	let expected = "package com.example\n\
                     \n\
                     class Person\n\
+                    \tread(B)\n\
+                    \tread(A)\n\
+                    \twrite\n\
                     \tsystemTemporal\n\
                     \tversioned\n\
                     {\n\
-                    \tid: Long id key;\n\
+                    \t// why versioned\n\
+                    \tid: Long id id key;\n\
+                    \t/* generated */\n\
                     \tfirstName: String?;\n\
                     \tlastName: String?;\n\
+                    \tboss(v: Integer[1..1] id version userId): Person[0..1] createdBy lastUpdatedBy\n\
+                    \t{\n\
+                    \t\tthis.id == Person.id\n\
+                    \t}\n\
+                    \tfriends: Person[0..*] owned version final private;\n\
+                    }\n\
+                    \n\
+                    interface Named\n\
+                    \tversioned\n\
+                    \taudited\n\
+                    {\n\
+                    \tname: String key private;\n\
                     }\n";
 	assert_formats(input, expected);
 }
